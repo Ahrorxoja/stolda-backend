@@ -84,12 +84,14 @@ class PermissionTests(StaffTestCase):
         )
         self.assertEqual(response.status_code, 200, response.content)
 
-    def test_only_owner_deletes_dishes_and_edits_settings(self):
+    def test_only_owner_deletes_dishes_but_managers_edit_settings(self):
         _, client = self.staff(list(RestaurantMember._meta.get_field("permissions").default()))
         self.assertEqual(client.delete(f"/api/dishes/{self.dish.pk}/").status_code, 403)
+        # Menejer sozlamalarni saqlay oladi (be64856); restoranni o'chirish esa faqat egasida.
         self.assertEqual(
-            client.patch(f"/api/restaurants/{self.restaurant.pk}/", {"name": "Boshqa"}, format="json").status_code, 403
+            client.patch(f"/api/restaurants/{self.restaurant.pk}/", {"name": "Boshqa"}, format="json").status_code, 200
         )
+        self.assertEqual(client.delete(f"/api/restaurants/{self.restaurant.pk}/").status_code, 403)
         self.assertEqual(
             client.patch(f"/api/restaurants/{self.restaurant.pk}/", {"qr_color": "#231C17"}, format="json").status_code,
             200,

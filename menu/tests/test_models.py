@@ -44,7 +44,7 @@ class DishTests(TestCase):
         dish.full_clean()
 
     def test_rejects_unknown_badge(self):
-        dish = make_dish(self.category, badges=["spicy"])
+        dish = make_dish(self.category, badges=["gluten_free"])
         with self.assertRaises(ValidationError):
             dish.full_clean()
 

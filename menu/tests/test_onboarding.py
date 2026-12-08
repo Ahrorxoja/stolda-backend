@@ -193,7 +193,7 @@ class RestaurantQrTests(TestCase):
         self.assertEqual(response["Content-Type"], "application/pdf")
 
     def test_unknown_format_rejected(self):
-        response = self.qr("svg")
+        response = self.qr("gif")
         self.assertEqual(response.status_code, 400)
 
     def test_other_users_cannot_fetch_it(self):

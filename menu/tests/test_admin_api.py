@@ -140,7 +140,7 @@ class DishCrudTests(AdminApiTestCase):
                 "category": self.category.pk,
                 "name": {"uz": "Test"},
                 "price": 1000,
-                "badges": ["spicy"],
+                "badges": ["gluten_free"],
             },
             content_type="application/json",
             **self.auth(),
@@ -458,7 +458,7 @@ class RestaurantQrTests(AdminApiTestCase):
                 self.assertTrue(response.content.startswith(b"%PDF"))
 
     def test_unknown_format_is_rejected(self):
-        self.assertEqual(self.qr("svg").status_code, 400)
+        self.assertEqual(self.qr("gif").status_code, 400)
 
 
 class MenuCacheTests(AdminApiTestCase):

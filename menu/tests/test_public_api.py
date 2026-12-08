@@ -77,9 +77,9 @@ class PublicMenuTests(TestCase):
         for _ in range(5):
             make_dish(self.category)
 
-        # restoran, vaqt jadvali bayrog'i, kategoriyalar, taomlar, taom rasmlari.
-        # Bayroq odatda keshdan olinadi (bu testda kesh o'chirilgan).
-        with self.assertNumQueries(5):
+        # restoran, vaqt jadvali bayrog'i, havolalar, kategoriyalar, taomlar,
+        # taom rasmlari. Bayroq odatda keshdan olinadi (bu testda kesh o'chirilgan).
+        with self.assertNumQueries(6):
             self.client.get(self.url)
 
 

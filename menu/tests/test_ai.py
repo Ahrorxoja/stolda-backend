@@ -151,6 +151,12 @@ def used_models(session: Mock) -> list[str]:
 class GeminiClientTests(SimpleTestCase):
     def setUp(self):
         ai_client._cooldown.clear()
+        # Kalitlar tasodifiy tartibda aylanadi — testda tartib aniq bo'lsin,
+        # qayta urinishdagi pauza esa testni sekinlashtirmasin.
+        for target, value in (("ai.client.random.randint", 0), ("ai.client.time.sleep", None)):
+            patcher = patch(target, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def client_with(self, replies, keys=("k1", "k2"), models=("m1",)):
         session = Mock(spec=requests.Session)
@@ -192,7 +198,8 @@ class GeminiClientTests(SimpleTestCase):
         self.assertEqual(session.post.call_count, 2)
 
     def test_everything_limited_gives_a_readable_error_without_keys(self):
-        client, _ = self.client_with([reply(status=429), reply(status=429)])
+        # Ikki urinish × ikki kalit.
+        client, _ = self.client_with([reply(status=429)] * 4)
 
         with self.assertRaises(AiError) as caught:
             client.generate_json("s", "p")
@@ -200,12 +207,15 @@ class GeminiClientTests(SimpleTestCase):
         self.assertIn("429", str(caught.exception))
         self.assertNotIn("k1", str(caught.exception))
 
-    def test_bad_request_is_not_retried_with_other_keys(self):
-        client, session = self.client_with([reply(status=400)])
+    def test_bad_request_is_tried_on_every_key_then_fails(self):
+        # Gemini yaroqsiz kalitga ham 400 qaytaradi — shuning uchun boshqa
+        # kalitlar ham sinab ko'riladi (ikki urinish × ikki kalit).
+        client, session = self.client_with([reply(status=400)] * 4)
 
-        with self.assertRaises(AiError):
+        with self.assertRaises(AiError) as caught:
             client.generate_json("s", "p")
-        self.assertEqual(session.post.call_count, 1)
+        self.assertIn("400", str(caught.exception))
+        self.assertEqual(session.post.call_count, 4)
 
     @override_settings(
         GEMINI_API_KEY="k1", GEMINI_API_KEYS=" k2, k1 ,,k3", GEMINI_MODEL="m1",

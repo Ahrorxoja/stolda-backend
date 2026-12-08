@@ -135,7 +135,7 @@ class QrPrintTests(TestCase):
             "format=image&template=card&frame=neon",
             "format=image&template=card&center=star",
             "format=image&template=card&dpi=abc",
-            "format=svg",
+            "format=gif",
         ):
             with self.subTest(query=query):
                 self.assertEqual(self.get(query).status_code, 400)
