@@ -114,6 +114,18 @@ class BillingView(APIView):
                     subscription_data["plan"]["price_year"] = restaurant.custom_price_year
                 subscription_data["plan"]["is_custom"] = True
 
+        # Agent aksiyasi (masalan 31-yanvargacha 39 000) — faqat oylik narx.
+        promo = subscription.promo_price_for(Subscription.Period.MONTH)
+        if promo is not None and not restaurant.custom_price_enabled:
+            promo_until = restaurant.agent.promo_until.isoformat()
+            plan_dicts = [p for p in plans_data if p.get("code") == subscription.plan.code]
+            if subscription_data.get("plan"):
+                plan_dicts.append(subscription_data["plan"])
+            for plan_dict in plan_dicts:
+                plan_dict["regular_price_month"] = plan_dict["price_month"]
+                plan_dict["price_month"] = promo
+                plan_dict["promo_until"] = promo_until
+
         return Response(
             {
                 "subscription": subscription_data,

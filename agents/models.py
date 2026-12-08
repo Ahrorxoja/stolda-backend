@@ -73,6 +73,22 @@ class Agent(models.Model):
     #: Restoranning birinchi to'lovidan (oylik yoki yillik — farqi yo'q).
     first_percent = models.PositiveSmallIntegerField("Birinchi to'lovdan, %", default=50)
 
+    # Aksiya — agent kodi bilan kirgan restoranga vaqtinchalik oylik narx.
+    #: Masalan 39 000. Bo'sh — aksiya yo'q, tarifning odatiy narxi.
+    promo_price_month = models.PositiveIntegerField(
+        "Aksiya: oylik narx (so'm)",
+        null=True,
+        blank=True,
+        help_text="Shu agent kodi bilan kirgan restoranlar uchun. Faqat oylik to'lovga.",
+    )
+    #: Shu kungacha (shu kun ham) boshlanadigan oylik davrlar aksiya narxida.
+    promo_until = models.DateField(
+        "Aksiya qaysi kungacha",
+        null=True,
+        blank=True,
+        help_text="Masalan 31.01 — yanvargacha boshlanadigan oylar aksiya narxida, fevraldan odatiy narx.",
+    )
+
     # Telegram — agent taklif havolasini bosganda ulanadi.
     invite_token = models.CharField(max_length=32, unique=True, default=_invite_token, editable=False)
     telegram_chat_id = models.CharField(max_length=32, blank=True, db_index=True, editable=False)
@@ -99,6 +115,12 @@ class Agent(models.Model):
         # Qo'lda qo'shilgan yoki qabul qilingan faol agentga kod shart.
         if self.is_active and not normalize_code(self.code or "") and not self.is_pending:
             raise ValidationError({"code": "Faol agentga kod kerak, masalan ALI."})
+
+    def promo_price_on(self, day) -> int | None:
+        """`day` da boshlanadigan oylik davr uchun aksiya narxi, aksiya yo'q bo'lsa `None`."""
+        if not (self.is_active and self.promo_price_month and self.promo_until):
+            return None
+        return self.promo_price_month if day <= self.promo_until else None
 
     @property
     def is_pending(self) -> bool:

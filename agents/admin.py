@@ -55,6 +55,7 @@ class AgentAdmin(admin.ModelAdmin):
         ("Qoidalar", {"fields": ("rules_version", "rules_accepted_at")}),
         ("Havolalar", {"fields": ("links", "telegram")}),
         ("Shartlar", {"fields": ("first_percent", "percent", "months")}),
+        ("Aksiya (mijoz uchun narx)", {"fields": ("promo_price_month", "promo_until")}),
         ("Karta", {"fields": ("card_number", "card_holder")}),
         ("Balans", {"fields": ("balance_info", "created_at")}),
     )

@@ -554,7 +554,27 @@ class Subscription(models.Model):
             }.get(period)
             if custom is not None and custom > 0:
                 return custom
+        promo = self.promo_price_for(period)
+        if promo is not None:
+            return promo
         return self.plan.price_for(period)
+
+    def next_period_start(self):
+        """Hozir to'lansa yangi davr qachon boshlanadi (`billing_ledger` bilan bir xil)."""
+        now = timezone.now()
+        return max(now, self.current_period_end or now)
+
+    def promo_price_for(self, period: str) -> int | None:
+        """Agent aksiyasi: faqat oylik davr va davr aksiya muddatida boshlansa.
+
+        Masalan aksiya 31-yanvargacha: dekabr va yanvar oylari 39 000, fevral
+        uchun to'lov (oldindan to'lansa ham) yana tarif narxida.
+        """
+        agent = self.restaurant.agent
+        if period != Subscription.Period.MONTH or agent is None:
+            return None
+        start = timezone.localdate(self.next_period_start())
+        return agent.promo_price_on(start)
 
     @property
     def price(self) -> int:

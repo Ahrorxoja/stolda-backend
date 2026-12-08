@@ -830,3 +830,90 @@ class MenuCommandsTests(TestCase):
 
         self.assertIn("Qanday ishlaydi", bot.sent[0]["text"])
         self.assertEqual(bot.sent[1]["document"], "stolda-agent-qollanma.pdf")
+
+
+# ── Aksiya narxi (masalan dekabr–yanvar 39 000) ───────────────────────
+
+
+def at(year, month, day):
+    return timezone.make_aware(datetime.combine(datetime(year, month, day).date(), time(12, 0)))
+
+
+class PromoPriceTests(AgentTestCase):
+    def setUp(self):
+        super().setUp()
+        self.agent = make_agent(
+            telegram_chat_id=AGENT_CHAT_ID,
+            promo_price_month=39_000,
+            promo_until=datetime(2027, 1, 31).date(),
+            first_percent=50,
+            percent=50,
+        )
+        self.restaurant = make_restaurant(subscription_status=Subscription.Status.TRIALING)
+        services.attach(self.restaurant, self.agent)
+        # Haqiqiy ro'yxatdan o'tishdagidek: sinovda davr oxiri yo'q.
+        self.subscription = self.restaurant.subscription
+        self.subscription.current_period_end = None
+        self.subscription.save()
+
+    def price(self, when, period="month"):
+        with patch("django.utils.timezone.now", return_value=when):
+            return Subscription.objects.get(pk=self.subscription.pk).price_for(period)
+
+    def test_december_and_january_cost_promo_price(self):
+        self.assertEqual(self.price(at(2026, 12, 10)), 39_000)
+        self.assertEqual(self.price(at(2027, 1, 31)), 39_000)
+
+    def test_february_is_regular_price_again(self):
+        self.assertEqual(self.price(at(2027, 2, 1)), 99_000)
+
+    def test_paying_february_in_advance_is_regular_price(self):
+        self.subscription.current_period_end = at(2027, 2, 5)
+        self.subscription.save()
+        self.assertEqual(self.price(at(2027, 1, 30)), 99_000)
+
+    def test_only_monthly_period_is_discounted(self):
+        self.assertEqual(self.price(at(2026, 12, 10), "half"), 549_000)
+        self.assertEqual(self.price(at(2026, 12, 10), "year"), 990_000)
+
+    def test_inactive_agent_or_no_agent_means_regular_price(self):
+        self.agent.is_active = False
+        self.agent.save()
+        self.assertEqual(self.price(at(2026, 12, 10)), 99_000)
+
+        other = make_restaurant(slug="boshqa", owner=None, subscription_status=Subscription.Status.TRIALING)
+        with patch("django.utils.timezone.now", return_value=at(2026, 12, 10)):
+            self.assertEqual(other.subscription.price_for("month"), 99_000)
+
+    def test_custom_price_wins_over_promo(self):
+        self.restaurant.custom_price_enabled = True
+        self.restaurant.custom_price_month = 50_000
+        self.restaurant.save()
+        self.assertEqual(self.price(at(2026, 12, 10)), 50_000)
+
+    def test_agent_gets_half_of_each_promo_payment(self):
+        for when in (at(2026, 12, 10), at(2027, 1, 12)):
+            with patch("django.utils.timezone.now", return_value=when):
+                amount = Subscription.objects.get(pk=self.subscription.pk).price_for("month")
+            receipt = PaymentReceipt.objects.create(
+                subscription=self.subscription, image=receipt_image(), amount=amount, period="month"
+            )
+            with self.captureOnCommitCallbacks(execute=True):
+                with patch("django.utils.timezone.now", return_value=when):
+                    approve_receipt(receipt)
+
+        amounts = sorted(AgentEarning.objects.values_list("kind", "amount"))
+        self.assertEqual(amounts, [("first", 19_500), ("percent", 19_500)])
+
+    def test_billing_api_shows_promo_price(self):
+        from django.urls import reverse
+        from menu.tests.test_billing import auth_header
+
+        with patch("django.utils.timezone.now", return_value=at(2026, 12, 10)):
+            data = APIClient().get(reverse("billing"), **auth_header(self.restaurant.owner)).json()
+
+        standard = next(p for p in data["plans"] if p["code"] == "standard")
+        self.assertEqual(standard["price_month"], 39_000)
+        self.assertEqual(standard["regular_price_month"], 99_000)
+        self.assertEqual(standard["promo_until"], "2027-01-31")
+        self.assertEqual(data["subscription"]["plan"]["price_month"], 39_000)
